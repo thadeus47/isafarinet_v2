@@ -11,7 +11,7 @@ export type Phase = "arrive" | "why" | "regions" | "pause" | "fly" | "close" | "
 /** What the explore map is looking at. The rig frames the points and flies there. */
 export type Focus =
   | { kind: "country" }
-  | { kind: "hub" | "dest"; lon: number; lat: number; pts: { lon: number; lat: number }[]; head: number };
+  | { kind: "hub" | "dest"; lon: number; lat: number; pts: { lon: number; lat: number }[]; head: number; quick?: boolean };
 export type Marker = { el: HTMLElement; lon: number; lat: number; lift: number; x: number; y: number; vis: boolean };
 
 export const runtime = {

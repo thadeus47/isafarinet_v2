@@ -5,7 +5,7 @@ import Photo from "@/components/catalog/Photo";
 import { haversine, kmLabel } from "@/lib/geo/distance";
 import { isStay, KIND_LABEL, type Listing } from "@/lib/catalog/listings";
 import { listingsAt } from "@/lib/catalog/store";
-import { DESTINATIONS, destBySlug, hubById } from "@/lib/catalog/places";
+import { DESTINATIONS, destBySlug, destsOf, hubById } from "@/lib/catalog/places";
 import Price from "@/components/catalog/Price";
 
 export function generateStaticParams() {
@@ -60,9 +60,21 @@ async function DestPanel({ params }: { params: PageProps<"/explore/[hub]/[dest]"
   if (!dest || !hub || dest.hub !== hub.id) notFound();
   const ls = await listingsAt(dest.slug);
   const stays = ls.filter((l) => isStay(l.kind)), exps = ls.filter((l) => !isStay(l.kind));
+  // Step through the places around the same town without going back; the map flies between them.
+  const sibs = destsOf(hub.id), at = sibs.findIndex((d) => d.slug === dest.slug), n = sibs.length;
+  const prev = sibs[(at - 1 + n) % n], next = sibs[(at + 1) % n];
   return (
     <>
-      <Link href={`/explore/${hub.id}`} className="xpanel__back">← {hub.town}</Link>
+      <div className="xpanel__top">
+        <Link href={`/explore/${hub.id}`} className="xpanel__back">← {hub.town}</Link>
+        {n > 1 && (
+          <nav className="xstep" aria-label={`Places near ${hub.town}`}>
+            <Link href={`/explore/${hub.id}/${prev.slug}`} rel="prev" aria-label={`Previous place: ${prev.name}`} title={`${prev.name} (← key)`}>‹</Link>
+            <span className="xstep__n nums">{at + 1} of {n}</span>
+            <Link href={`/explore/${hub.id}/${next.slug}`} rel="next" aria-label={`Next place: ${next.name}`} title={`${next.name} (→ key)`}>›</Link>
+          </nav>
+        )}
+      </div>
       <Photo k={`dest-${dest.slug}`} alt={dest.name} sizes="(max-width: 860px) 100vw, 26rem" className="xpanel__hero" priority />
       <h1 id="x-title" className="xpanel__title">{dest.name}</h1>
       <p className="xpanel__lede">{dest.line}</p>

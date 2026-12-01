@@ -236,8 +236,10 @@ export class CameraRig {
       X.from = X.cur ?? this.focusView({ kind: "country" });
       const gd = Math.hypot((to.lon - X.from.lon) * this.world.KX, (to.lat - X.from.lat) * this.world.KZ);
       const zoom = Math.abs(Math.log(to.dist / Math.max(X.from.dist, 1)));
-      X.dur = clamp(1.1 + gd / 260 + zoom * 0.35, 1.2, 2.6);
-      X.arc = clamp(gd / 400, 0, 0.35);
+      // A quick focus follows a swipe through the card strip: a short glide, no arc.
+      const quick = E.focus.kind !== "country" && E.focus.quick;
+      X.dur = quick ? clamp(0.6 + gd / 400 + zoom * 0.2, 0.7, 1.3) : clamp(1.1 + gd / 260 + zoom * 0.35, 1.2, 2.6);
+      X.arc = quick ? 0 : clamp(gd / 400, 0, 0.35);
       X.t0 = time; X.seq = E.seq;
     }
     const t = reduce ? 1 : clamp((time - X.t0) / X.dur);

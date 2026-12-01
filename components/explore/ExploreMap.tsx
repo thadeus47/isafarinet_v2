@@ -73,6 +73,15 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
   const sizeOf = useCallback((el: Element) => sizes.current.get(el) ?? { w: 0, h: 0 }, []);
   useEffect(() => () => ro.current?.disconnect(), []);
 
+  // Phone hub view: the destination card in front of the strip (DestStrip) leads the map.
+  const [peek, setPeek] = useState<{ hub: string; slug: string } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setPeek((e as CustomEvent<{ hub: string; slug?: string }>).detail.slug ? (e as CustomEvent).detail : null);
+    window.addEventListener("sf:peek", on);
+    return () => window.removeEventListener("sf:peek", on);
+  }, []);
+  const peekDest = hub && !dest && peek?.hub === hub.id ? destBySlug(peek.slug) : undefined;
+
   const prefs = usePrefs();
   const mapMode = prefs?.map ?? null;
   useBed(dest ? dest.region : hub ? hub.region : "country");
@@ -126,6 +135,8 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
     if (dest) {
       const ls = listingsAt(dest.slug);
       f = { kind: "dest", lon: dest.lon, lat: dest.lat, pts: ls, head: hubById(dest.hub)?.head ?? 0 };
+    } else if (hub && peekDest && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      f = { kind: "hub", lon: peekDest.lon, lat: peekDest.lat, pts: [peekDest], head: hub.head, quick: true };
     } else if (hub) {
       const ds = destsOf(hub.id);
       const pts = [hub, ...ds];
@@ -135,11 +146,11 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
     measure();
     runtime.explore.focus = f;
     runtime.explore.seq++;
-  }, [hub, dest, measure, listingsAt]);
+  }, [hub, dest, peekDest, measure, listingsAt]);
 
   /* ----------------------------------------------- hover, highlight, lean -- */
   useEffect(() => {
-    const over = (e: PointerEvent) => {
+    const over = (e: Event) => {
       const t = (e.target as Element | null)?.closest?.("[data-hl]");
       const key = t?.getAttribute("data-hl") ?? null;
       document.querySelectorAll(".is-hl").forEach((el) => { if (el.getAttribute("data-hl") !== key) el.classList.remove("is-hl"); });
@@ -151,8 +162,12 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
       runtime.mouse.x = e.clientX; runtime.mouse.y = e.clientY;
     };
     window.addEventListener("pointerover", over);
+    window.addEventListener("focusin", over);
     window.addEventListener("pointermove", move, { passive: true });
-    return () => { window.removeEventListener("pointerover", over); window.removeEventListener("pointermove", move); };
+    return () => {
+      window.removeEventListener("pointerover", over); window.removeEventListener("focusin", over);
+      window.removeEventListener("pointermove", move);
+    };
   }, []);
 
   // Hover is a shortcut, never the only path (PRD MAP-4): rest on a hub and the map flies in.
@@ -163,6 +178,24 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
   };
   const leaveHub = () => { if (dwell.current) clearTimeout(dwell.current); };
   useEffect(() => () => { if (dwell.current) clearTimeout(dwell.current); }, []);
+
+  // Destination view: ← and → step to the neighbouring places around the same town.
+  useEffect(() => {
+    if (!dest) return;
+    const sibs = destsOf(dest.hub), at = sibs.findIndex((d) => d.slug === dest.slug);
+    if (sibs.length < 2) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      const d = sibs[(at + step + sibs.length) % sibs.length];
+      router.push(`/explore/${d.hub}/${d.slug}`);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [dest, router]);
 
   /* ------------------------------------ map chips: keep them off each other -- */
   useEffect(() => {
@@ -289,7 +322,7 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
   const level = dest ? "dest" : hub ? "hub" : "country";
 
   return (
-    <div className={`explore is-${level}`}>
+    <div className={`explore is-${level}${peekDest ? " has-peek" : ""}`}>
       <div className="surface" ref={(el) => { if (el) runtime.el.surface = el; }} aria-hidden={mapMode !== "lite"}>
         {mapMode === "3d" && (<>
           {/* eslint-disable-next-line @next/next/no-img-element -- poster swaps out for the live map */}
@@ -342,7 +375,7 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
           const src = mediaSrc(`dest-${d.slug}`);
           const km = haversine(hub, d);
           return (
-            <div key={`${hub.id}-${d.slug}`} className="xmark xmark--dest" ref={mark(d.slug, d.lon, d.lat, 0.3)} style={{ "--i": i } as CSSProperties}>
+            <div key={`${hub.id}-${d.slug}`} className={`xmark xmark--dest${peekDest?.slug === d.slug ? " is-cur" : ""}`} ref={mark(d.slug, d.lon, d.lat, 0.3)} style={{ "--i": i } as CSSProperties}>
               <i aria-hidden="true" />
               {!phone && <span className="xlead" aria-hidden="true" />}
               {!phone && (
@@ -363,7 +396,18 @@ export default function ExploreMap({ children, listings }: { children: React.Rea
                   </span>
                 </Link>
               )}
-              {phone && <Link href={`/explore/${hub.id}/${d.slug}`} className="xmark__label" data-hl={d.slug}>{i + 1}. {d.name}</Link>}
+              {/* First tap brings the place's card in front; a tap on the place already in front opens it. */}
+              {phone && (
+                <Link href={`/explore/${hub.id}/${d.slug}`} className="xmark__label" data-hl={d.slug}
+                  aria-current={peekDest?.slug === d.slug ? "true" : undefined}
+                  onClick={(e) => {
+                    if (peekDest?.slug === d.slug) return;
+                    e.preventDefault();
+                    window.dispatchEvent(new CustomEvent("sf:pick", { detail: d.slug }));
+                  }}>
+                  {i + 1}. {d.name}
+                </Link>
+              )}
             </div>
           );
         })}

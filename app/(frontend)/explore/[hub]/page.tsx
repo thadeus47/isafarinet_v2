@@ -7,6 +7,7 @@ import { fromPrice } from "@/lib/catalog/listings";
 import { allListings } from "@/lib/catalog/store";
 import { HUBS, destsOf, hubById } from "@/lib/catalog/places";
 import Price from "@/components/catalog/Price";
+import DestStrip from "@/components/explore/DestStrip";
 
 export function generateStaticParams() {
   return HUBS.map((h) => ({ hub: h.id }));
@@ -40,7 +41,7 @@ async function HubPanel({ params }: { params: PageProps<"/explore/[hub]">["param
       <p className="label">{hub.name}</p>
       <h1 id="x-title" className="xpanel__title">{hub.town}</h1>
       <p className="xpanel__lede nums">{dests.length} places within {Math.ceil(far / 5) * 5} km. Pick one to see stays and tours around it.</p>
-      <ol className="destlist">
+      <DestStrip hub={hub.id} count={dests.length}>
         {dests.map((d, i) => (
           <li key={d.slug}>
             <Link href={`/explore/${hub.id}/${d.slug}`} data-hl={d.slug}>
@@ -53,7 +54,7 @@ async function HubPanel({ params }: { params: PageProps<"/explore/[hub]">["param
             </Link>
           </li>
         ))}
-      </ol>
+      </DestStrip>
       <p className="xpanel__fine">Places and distances are real. Prices are sample data until local partners sign.</p>
     </>
   );

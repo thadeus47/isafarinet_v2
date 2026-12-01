@@ -48,3 +48,4 @@ scripts/media-raw/
 # screenshot walk output and python bytecode
 /lab/
 __pycache__/
+.gstack/
