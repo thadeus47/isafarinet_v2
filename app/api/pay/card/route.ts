@@ -1,4 +1,5 @@
 import { GatewayError } from "@/lib/payments/errors";
+import { siteOrigin } from "@/lib/payments/origin";
 import { startCard } from "@/lib/payments/provider";
 import { metadataOf, parseRequest } from "@/lib/payments/request";
 
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const r = await startCard({
       email: p.req.email, name: p.req.name, amountKes: p.req.deposit, metadata: metadataOf(p.req, "card"),
-      origin: process.env.SITE_URL ?? new URL(request.url).origin,
+      origin: siteOrigin(request),
     });
     return Response.json({ reference: r.reference, url: r.url, provider: r.provider });
   } catch (e) {

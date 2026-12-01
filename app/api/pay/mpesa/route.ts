@@ -1,4 +1,5 @@
 import { GatewayError } from "@/lib/payments/errors";
+import { siteOrigin } from "@/lib/payments/origin";
 import { startMpesa } from "@/lib/payments/provider";
 import { kenyanMobile, metadataOf, parseRequest } from "@/lib/payments/request";
 
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   try {
     const r = await startMpesa({
       email: p.req.email, name: p.req.name, amountKes: p.req.deposit, phone, metadata: metadataOf(p.req, "mpesa"),
-      origin: process.env.SITE_URL ?? new URL(request.url).origin,
+      origin: siteOrigin(request),
     });
     return Response.json({ reference: r.reference, checkout: r.checkoutId ?? null, provider: r.provider, text: r.text ?? null });
   } catch (e) {
