@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Photo from "@/components/catalog/Photo";
 import { fromLabel, haversine } from "@/lib/geo/distance";
-import { fromPrice, listingsAt } from "@/lib/catalog/listings";
+import { fromPrice } from "@/lib/catalog/listings";
+import { allListings } from "@/lib/catalog/store";
 import { HUBS, destsOf, hubById } from "@/lib/catalog/places";
 import Price from "@/components/catalog/Price";
 
@@ -31,6 +32,8 @@ async function HubPanel({ params }: { params: PageProps<"/explore/[hub]">["param
   const hub = hubById((await params).hub);
   if (!hub) notFound();
   const dests = destsOf(hub.id);
+  const listings = await allListings();
+  const listingsAt = (slug: string) => listings.filter((l) => l.dest === slug);
   const far = Math.max(...dests.map((d) => haversine(hub, d)));
   return (
     <>

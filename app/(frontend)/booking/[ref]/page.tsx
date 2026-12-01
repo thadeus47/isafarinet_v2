@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { listingBySlug } from "@/lib/catalog/listings";
+import { bookingByRef, settle, type Settled } from "@/lib/bookings/store";
+import { listingBySlug } from "@/lib/catalog/store";
 import { money } from "@/lib/catalog/quote";
-import { paymentStatus, PROVIDER_NAME, providerOf, validReference, type Status as Pay } from "@/lib/payments/provider";
+import { PROVIDER_NAME, providerOf, validReference } from "@/lib/payments/provider";
 import "../../hub.css";
 
 export const metadata = { title: "Your booking request · Safarinet", robots: { index: false } };
@@ -11,15 +12,23 @@ async function Status({ params, searchParams }: { params: Promise<{ ref: string 
   const { ref } = await params;
   const c = (await searchParams).c;
   if (!validReference(ref)) return <p>That booking reference is not valid.</p>;
-  let v: Pay;
-  try { v = await paymentStatus(ref, typeof c === "string" ? c : null); }
+  let v: Settled;
+  try { v = await settle(ref, { checkoutId: typeof c === "string" ? c : null }); }
   catch (e) {
     if ((e as { status?: number }).status === 503) return <p>Payments are not connected on this preview, so there is nothing to look up.</p>;
     return <p>We could not find a payment with reference <span className="nums">{ref}</span>. If you were charged, contact us with this reference.</p>;
   }
 
-  const md = (v.metadata ?? {}) as Record<string, string | number>;
-  const l = listingBySlug(String(md.listing ?? ""));
+  // The stored booking first; the gateway's copy of the metadata covers a row that was never written.
+  const b = v.booking ?? await bookingByRef(ref);
+  const gm = (v.gateway?.metadata ?? {}) as Record<string, string | number>;
+  const md = {
+    listing: b?.listingSlug ?? gm.listing, date: b?.startDate ?? gm.date,
+    guests: b?.guests ?? gm.guests, total_kes: b?.totalKes ?? gm.total_kes,
+  };
+  const amountKes = v.payment?.paidKes ?? v.gateway?.amountKes;
+  const channel = v.payment?.channel ?? v.gateway?.channel;
+  const l = await listingBySlug(String(md.listing ?? ""));
   const paid = v.status === "success";
   const failed = v.status === "failed";
   return (
@@ -31,7 +40,7 @@ async function Status({ params, searchParams }: { params: Promise<{ ref: string 
         {l && <div><dt>Listing</dt><dd>{l.title}</dd></div>}
         {md.date && <div><dt>Start date</dt><dd className="nums">{String(md.date)}</dd></div>}
         {md.guests && <div><dt>Guests</dt><dd className="nums">{String(md.guests)}</dd></div>}
-        {v.amountKes !== undefined && <div><dt>Deposit</dt><dd className="nums">{money(v.amountKes)}{v.channel ? ` · ${v.channel}` : ""}</dd></div>}
+        {amountKes != null && <div><dt>Deposit</dt><dd className="nums">{money(amountKes)}{channel ? ` · ${channel}` : ""}</dd></div>}
         <div><dt>Paid through</dt><dd>{PROVIDER_NAME[providerOf(ref)]}</dd></div>
         {md.total_kes && <div><dt>Total</dt><dd className="nums">{money(Number(md.total_kes))}</dd></div>}
       </dl>

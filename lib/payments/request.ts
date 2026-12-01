@@ -1,7 +1,8 @@
 // A booking request as the server sees it. The browser sends choices only;
 // the listing, the price and the deposit are recomputed here with quote().
 import "server-only";
-import { isFull, listingBySlug, type Listing } from "@/lib/catalog/listings";
+import { isFull, type Listing } from "@/lib/catalog/listings";
+import { listingBySlug } from "@/lib/catalog/store";
 import { quote } from "@/lib/catalog/quote";
 
 export type BookingRequest = {
@@ -23,8 +24,8 @@ function nairobiToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi" }).format(new Date());
 }
 
-export function parseRequest(b: Record<string, unknown>): { ok: true; req: BookingRequest } | { ok: false; error: string } {
-  const listing = listingBySlug(String(b.slug ?? ""));
+export async function parseRequest(b: Record<string, unknown>): Promise<{ ok: true; req: BookingRequest } | { ok: false; error: string }> {
+  const listing = await listingBySlug(String(b.slug ?? ""));
   if (!listing) return { ok: false, error: "That listing does not exist." };
   const date = String(b.date ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Pick a start date." };
@@ -37,7 +38,7 @@ export function parseRequest(b: Record<string, unknown>): { ok: true; req: Booki
   const n = q.option.basis === "room_night" ? nights : 1;
   for (let i = 0; i < n; i++) {
     const d = new Date(date + "T00:00Z"); d.setUTCDate(d.getUTCDate() + i);
-    if (isFull(listing.slug, d.toISOString().slice(0, 10))) return { ok: false, error: "One of those days is full. Pick other dates." };
+    if (isFull(listing, d.toISOString().slice(0, 10))) return { ok: false, error: "One of those days is full. Pick other dates." };
   }
   const name = String(b.name ?? "").trim().slice(0, 80);
   const email = String(b.email ?? "").trim().slice(0, 120);

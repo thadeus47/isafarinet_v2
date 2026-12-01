@@ -4,7 +4,7 @@ Kenya 3D tourism platform · Next.js 16 app in this repo · 18 Nov 2026 · @thad
 
 How Safarinet is built, how each part connects to the others, how a booking moves from a tap on the map to a deposit in KES, and what is still left before launch.
 
-**11** map hubs · **6** terrain regions + **12** destination patches · **58** real places · **290** sample listings · **3** payment gateways · **7** API routes · **0** bookings stored yet
+**11** map hubs · **6** terrain regions + **12** destination patches · **58** real places · **290** sample listings · **3** payment gateways · **7** API routes · bookings stored in Postgres
 
 ## What changed since the 6 Oct plan
 
@@ -15,7 +15,8 @@ How Safarinet is built, how each part connects to the others, how a booking move
 - **Two deferred features shipped early.** Region music is synthesised in `lib/audio/engine.ts` (no Howler, no audio files), and time-of-day lighting runs from `lib/sky.ts`.
 - **Hubs grew from 6 to 11.** The coast now has Diani, Mombasa, Kilifi, Watamu, Malindi and Lamu, all sharing the coast terrain region.
 - **Prices show in KES and USD** at the day's rate from open.er-api.com, cached a day, with a fallback of 129 KES per USD.
-- **Still not started:** Payload CMS, Postgres, the booking workflow, partner notifications, email and WhatsApp. The catalog is sample data.
+- **Phase 3 is built (1 Dec 2026):** Payload CMS 3 runs inside the app at `/admin`, on Neon Postgres with uploads in Vercel Blob. The 290 sample listings were seeded into it, and pages read from it. Bookings and payments are stored, and webhooks settle them by asking the gateway.
+- **Still not started:** the booking workflow, partner notifications, email and WhatsApp. Listing content is still sample data.
 
 ## 1 · Big picture
 
@@ -34,7 +35,7 @@ flowchart LR
   PS -->|webhook| APP
   DJ -->|callback| APP
   FW -->|webhook| APP
-  APP -.->|planned| DB[(Postgres via Payload)]
+  APP -->|catalog, bookings| DB[(Neon Postgres via Payload)]
   APP -.->|planned| WF[Vercel Workflow 24 h timer]
   WF -.-> N[Email + WhatsApp]
 ```
@@ -51,8 +52,8 @@ Solid lines run today. Dotted lines are opt-in or planned.
 | Lite map | MapLibre + free vector tiles | Own OSM raster tile view (`LiteMap.tsx`) |
 | Styling | Tailwind + shadcn/ui | Tailwind 4 + hand-written CSS (`globals.css`, `hub.css`) |
 | Audio | Howler.js | Web Audio synth (`lib/audio/engine.ts`) |
-| CMS and admin | Payload CMS 3 | Not started; sample catalog in `lib/catalog` |
-| Database | Postgres (Neon) | Not started |
+| CMS and admin | Payload CMS 3 | Payload 3.94 at `/admin`; sample catalog seeded |
+| Database | Postgres (Neon) | Neon via Vercel Marketplace; migrations in `migrations/` |
 | Media | Cloudinary | kie.ai script writes WebP to `public/media` (none yet) |
 | Payments | Paystack, Flutterwave backup | Paystack + Daraja + Flutterwave failover |
 | Background jobs | Vercel Workflow | Not started |
@@ -229,7 +230,7 @@ Partner signing and legal sign-off (PRD Phase 0) run in parallel and gate the pu
 
 ### Decisions to make before building further
 
-- [ ] Payload CMS or a hand-built admin: Payload is faster to start, a custom admin is lighter to run.
+- [x] Payload CMS or a hand-built admin: **Payload** (decided 1 Dec 2026).
 - [ ] WhatsApp provider: Meta Cloud API directly (cheaper, needs business verification) or Twilio (faster setup).
 - [ ] Deposit size (30% today is a placeholder), and whether the balance is collected online or paid on the day.
 - [ ] Exchange-rate source for settlement, and who absorbs swings between quote and charge.

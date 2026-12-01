@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Photo from "@/components/catalog/Photo";
 import { haversine, kmLabel } from "@/lib/geo/distance";
-import { isStay, KIND_LABEL, listingsAt, type Listing } from "@/lib/catalog/listings";
+import { isStay, KIND_LABEL, type Listing } from "@/lib/catalog/listings";
+import { listingsAt } from "@/lib/catalog/store";
 import { DESTINATIONS, destBySlug, hubById } from "@/lib/catalog/places";
 import Price from "@/components/catalog/Price";
 
@@ -57,7 +58,7 @@ async function DestPanel({ params }: { params: PageProps<"/explore/[hub]/[dest]"
   const { hub: hubId, dest: slug } = await params;
   const dest = destBySlug(slug), hub = hubById(hubId);
   if (!dest || !hub || dest.hub !== hub.id) notFound();
-  const ls = listingsAt(dest.slug);
+  const ls = await listingsAt(dest.slug);
   const stays = ls.filter((l) => isStay(l.kind)), exps = ls.filter((l) => !isStay(l.kind));
   return (
     <>

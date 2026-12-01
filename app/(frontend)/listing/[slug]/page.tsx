@@ -8,17 +8,18 @@ import PanoLazy from "@/components/listing/PanoLazy";
 import SatHero from "@/components/listing/SatHero";
 import { kmLabel } from "@/lib/geo/distance";
 import { mediaSrc } from "@/lib/catalog/media";
-import { isStay, KIND_LABEL, LISTINGS, listingBySlug } from "@/lib/catalog/listings";
+import { isStay, KIND_LABEL } from "@/lib/catalog/listings";
+import { allListings, listingBySlug } from "@/lib/catalog/store";
 import { destBySlug, hubById } from "@/lib/catalog/places";
 import "../../hub.css";
 import Price from "@/components/catalog/Price";
 
-export function generateStaticParams() {
-  return LISTINGS.map((l) => ({ slug: l.slug }));
+export async function generateStaticParams() {
+  return (await allListings()).map((l) => ({ slug: l.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/listing/[slug]">) {
-  const l = listingBySlug((await params).slug);
+  const l = await listingBySlug((await params).slug);
   return l ? { title: `${l.title} · Safarinet`, description: l.blurb } : {};
 }
 
@@ -50,7 +51,7 @@ function PageLoading() {
 }
 
 async function Listing({ params }: { params: PageProps<"/listing/[slug]">["params"] }) {
-  const l = listingBySlug((await params).slug);
+  const l = await listingBySlug((await params).slug);
   if (!l) notFound();
   const dest = destBySlug(l.dest)!, hub = hubById(l.hub)!;
   const stay = isStay(l.kind);
@@ -69,10 +70,10 @@ async function Listing({ params }: { params: PageProps<"/listing/[slug]">["param
 
       <main className="listing">
         <div className="listing__head">
-          <p className="tag">Sample listing</p>
+          {l.sample && <p className="tag">Sample listing</p>}
           <h1 className="listing__title">{l.title}</h1>
           <p className="listing__meta nums">
-            {KIND_LABEL[l.kind]} · {kmLabel(l.km)} from {dest.name} · {hub.town}, {hub.name} · <a href="#reviews">★ {l.rating.toFixed(1)} ({l.reviews.length} sample reviews)</a>
+            {KIND_LABEL[l.kind]} · {kmLabel(l.km)} from {dest.name} · {hub.town}, {hub.name} · <a href="#reviews">★ {l.rating.toFixed(1)} ({l.reviews.length} {l.sample ? "sample " : ""}reviews)</a>
           </p>
         </div>
 
@@ -117,7 +118,7 @@ async function Listing({ params }: { params: PageProps<"/listing/[slug]">["param
 
             <section aria-labelledby="reviews-h" id="reviews">
               <h2 className="sec__title" id="reviews-h"><span>Reviews</span> <small className="tag">Sample</small></h2>
-              <p className="reviews__score nums"><strong>★ {l.rating.toFixed(1)}</strong> from {l.reviews.length} sample reviews</p>
+              <p className="reviews__score nums"><strong>★ {l.rating.toFixed(1)}</strong> from {l.reviews.length} {l.sample ? "sample " : ""}reviews</p>
               <ul className="reviews">
                 {l.reviews.map((r, i) => (
                   <li key={i} className="review">

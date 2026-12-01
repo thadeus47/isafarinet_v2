@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Checkout from "@/components/checkout/Checkout";
 import { kmLabel } from "@/lib/geo/distance";
-import { KIND_LABEL, LISTINGS, listingBySlug } from "@/lib/catalog/listings";
+import { KIND_LABEL } from "@/lib/catalog/listings";
+import { allListings, listingBySlug } from "@/lib/catalog/store";
 import { destBySlug } from "@/lib/catalog/places";
 import { paymentsMode, primaryName } from "@/lib/payments/provider";
 import "../../hub.css";
 
-export function generateStaticParams() {
-  return LISTINGS.map((l) => ({ slug: l.slug }));
+export async function generateStaticParams() {
+  return (await allListings()).map((l) => ({ slug: l.slug }));
 }
 
 export const metadata = { title: "Request to book · Safarinet", robots: { index: false } };
@@ -26,7 +27,7 @@ export default function BookPage({ params }: PageProps<"/book/[slug]">) {
 }
 
 async function Book({ params }: { params: PageProps<"/book/[slug]">["params"] }) {
-  const l = listingBySlug((await params).slug);
+  const l = await listingBySlug((await params).slug);
   if (!l) notFound();
   const dest = destBySlug(l.dest)!;
   const payments = paymentsMode();
@@ -41,7 +42,7 @@ async function Book({ params }: { params: PageProps<"/book/[slug]">["params"] })
         <a className="pbar__back" href={`/listing/${l.slug}`}>← Back to {l.title.split(",")[0]}</a>
       </header>
       <main className="book">
-        <p className="tag">Sample listing</p>
+        {l.sample && <p className="tag">Sample listing</p>}
         <h1 className="listing__title">Request to book</h1>
         <p className="listing__meta">{l.title} · {KIND_LABEL[l.kind]} · {kmLabel(l.km)} from {dest.name}</p>
         <Suspense fallback={<p className="muted">Loading your request…</p>}>

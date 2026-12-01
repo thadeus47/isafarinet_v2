@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { fromLabel, haversine } from "@/lib/geo/distance";
 import { loadWorld, type RegionId, type World } from "@/lib/geo/world";
 import { DESTINATIONS, HUBS, destBySlug, destsOf, hubById } from "@/lib/catalog/places";
-import { fromPrice, isStay, KIND_LABEL, listingsAt } from "@/lib/catalog/listings";
+import { fromPrice, isStay, KIND_LABEL, type MapListing } from "@/lib/catalog/listings";
 import { mediaSrc } from "@/lib/catalog/media";
 import { runtime, type Focus } from "@/lib/runtime";
 import { usePrefs } from "@/lib/prefs";
@@ -44,7 +44,13 @@ function satStyle(world: World | null, lon: number, lat: number, kmAcross: numbe
   };
 }
 
-export default function ExploreMap({ children }: { children: React.ReactNode }) {
+export default function ExploreMap({ children, listings }: { children: React.ReactNode; listings: MapListing[] }) {
+  const byDest = useMemo(() => {
+    const m = new Map<string, MapListing[]>();
+    for (const l of listings) m.set(l.dest, [...(m.get(l.dest) ?? []), l]);
+    return m;
+  }, [listings]);
+  const listingsAt = useCallback((slug: string) => byDest.get(slug) ?? [], [byDest]);
   const params = useParams<{ hub?: string; dest?: string }>();
   const router = useRouter();
   const hub = params.hub ? hubById(params.hub) : undefined;
@@ -129,7 +135,7 @@ export default function ExploreMap({ children }: { children: React.ReactNode }) 
     measure();
     runtime.explore.focus = f;
     runtime.explore.seq++;
-  }, [hub, dest, measure]);
+  }, [hub, dest, measure, listingsAt]);
 
   /* ----------------------------------------------- hover, highlight, lean -- */
   useEffect(() => {
@@ -279,7 +285,7 @@ export default function ExploreMap({ children }: { children: React.ReactNode }) 
   };
 
   const hubDests = useMemo(() => (hub ? destsOf(hub.id) : []), [hub]);
-  const destListings = useMemo(() => (dest ? listingsAt(dest.slug) : []), [dest]);
+  const destListings = useMemo(() => (dest ? listingsAt(dest.slug) : []), [dest, listingsAt]);
   const level = dest ? "dest" : hub ? "hub" : "country";
 
   return (

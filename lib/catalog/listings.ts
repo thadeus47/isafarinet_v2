@@ -1,8 +1,9 @@
-// SAMPLE DATA. Every listing, price, room, review and full day below is
-// generated from a seed so the hub layer can be built before partners sign.
-// The site labels all of it "Sample listing". Titles are descriptions, not
-// brand names, so none of them can be mistaken for a real business.
-// The CMS (Payload, per TECHNICAL-PLAN) replaces this module.
+// The Listing type and the pure helpers client components share, plus the
+// SAMPLE generator. Listings now live in Payload (collections/Listings.ts) and
+// pages read them through lib/catalog/store.ts. The generator below only feeds
+// scripts/seed.ts: every listing, price, room, review and full day it makes is
+// sample data, labelled "Sample listing" on the site. Titles are descriptions,
+// not brand names, so none can be mistaken for a real business.
 import { haversine, offset } from "@/lib/geo/distance";
 import type { RegionId } from "@/lib/geo/world";
 import { DESTINATIONS, type Destination } from "./places";
@@ -44,7 +45,16 @@ export type Listing = {
   rating: number;
   /** Tours and activities only. */
   duration?: string;
+  /** Generated sample data, labelled as such on the site. */
+  sample: boolean;
+  /** Days with no space, YYYY-MM-DD. */
+  full: string[];
 };
+
+/** The few fields the explore map needs per listing, so the client is not sent every review. */
+export type MapListing = Pick<Listing, "slug" | "kind" | "title" | "dest" | "lat" | "lon"> & { from: number };
+export const toMapListing = (l: Listing): MapListing =>
+  ({ slug: l.slug, kind: l.kind, title: l.title, dest: l.dest, lat: l.lat, lon: l.lon, from: Math.min(...l.options.map((o) => o.price)) });
 
 export const KIND_LABEL: Record<Kind, string> = { camp: "Tented camp", lodge: "Lodge", hotel: "Hotel", tour: "Tour", activity: "Activity" };
 export const isStay = (k: Kind): k is StayKind => k === "camp" || k === "lodge" || k === "hotel";
@@ -195,6 +205,7 @@ function stay(d: Destination, i: number, kind: StayKind): Listing {
     gallery: [`${d.region}-${kind}-${v}`, options[0].media, kind === "hotel" ? "dining" : "bath", `${d.region}-${kind}-${3 - v}`, kind === "hotel" ? `dest-${d.slug}` : "dining", `dest-${d.slug}`],
     pano: (kind === "camp" && i % 2 === 0) || (kind === "lodge" && i % 2 === 1) ? `pano-${d.region}` : undefined,
     reviews: rev, rating: Math.round((rev.reduce((a, b) => a + b.rating, 0) / rev.length) * 10) / 10,
+    sample: true, full: [],
   };
 }
 
@@ -219,20 +230,32 @@ function experience(d: Destination, kind: ExpKind): Listing {
     gallery: [`${d.region}-${kind}`, `dest-${d.slug}`, `${d.region}-${kind === "tour" ? "activity" : "tour"}`],
     reviews: rev, rating: Math.round((rev.reduce((a, b) => a + b.rating, 0) / rev.length) * 10) / 10,
     duration: kind === "tour" ? (title.startsWith("Full-day") ? "8 to 9 hours" : "3 to 4 hours") : "1 to 2 hours",
+    sample: true, full: [],
   };
 }
 
-export const LISTINGS: Listing[] = DESTINATIONS.flatMap((d) => {
+/** SAMPLE: the 290 generated listings, for scripts/seed.ts only. Pages read Payload. */
+export const SAMPLE_LISTINGS: Listing[] = DESTINATIONS.flatMap((d) => {
   const i = DESTINATIONS.filter((x) => x.region === d.region).indexOf(d);
   return [stay(d, i, "camp"), stay(d, i, "lodge"), stay(d, i, "hotel"), experience(d, "tour"), experience(d, "activity")];
 });
 
-export const listingBySlug = (slug: string) => LISTINGS.find((l) => l.slug === slug);
-export const listingsAt = (dest: string) => LISTINGS.filter((l) => l.dest === dest);
-export const fromPrice = (ls: Listing[]) => Math.min(...ls.flatMap((l) => l.options.map((o) => o.price)));
+export const fromPrice = (ls: readonly (Listing | MapListing)[]) =>
+  Math.min(...ls.map((l) => ("from" in l ? l.from : Math.min(...l.options.map((o) => o.price)))));
 
 /* -------------------------------------------------------- availability -- */
-/** Sample: about one day in six is full. The operator still confirms every request. */
-export function isFull(slug: string, iso: string) {
-  return hash(`${slug}@${iso}`) % 6 === 0;
+/** A day is full when the listing says so. The operator still confirms every request. */
+export function isFull(listing: Pick<Listing, "full">, iso: string) {
+  return listing.full.includes(iso);
+}
+
+/** SAMPLE: about one day in six is full, for the next `days` days. Feeds the seed. */
+export function sampleFullDates(slug: string, fromIso: string, days: number): string[] {
+  const out: string[] = [];
+  const d = new Date(fromIso + "T00:00Z");
+  for (let i = 0; i < days; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    if (hash(`${slug}@${iso}`) % 6 === 0) out.push(iso);
+  }
+  return out;
 }

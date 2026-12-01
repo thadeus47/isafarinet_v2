@@ -29,7 +29,7 @@ function Month({ first, listing, min, start, nights, fits, onPick }: {
         {Array.from({ length: days }, (_, i) => {
           const day = new Date(first.getFullYear(), first.getMonth(), i + 1);
           const k = iso(day);
-          const past = day < min, full = !past && isFull(listing.slug, k);
+          const past = day < min, full = !past && isFull(listing, k);
           // Open tonight, but a later night of the stay is taken: offering it would only lead to "full".
           const short = !past && !full && !fits(k);
           const inRange = start && end && k >= start && k <= end;
@@ -66,18 +66,18 @@ export default function BookingBox({ listing }: { listing: Listing }) {
     if (!start || !stay) return null;
     for (let i = 1; i < nights; i++) {
       const k = iso(addDays(new Date(start + "T00:00"), i));
-      if (isFull(listing.slug, k)) return k;
+      if (isFull(listing, k)) return k;
     }
     return null;
-  }, [start, nights, stay, listing.slug]);
+  }, [start, nights, stay, listing]);
 
   // A start day works when every night of the stay is free (the morning you leave need not be).
   const n = stay ? nights : 1;
   const fits = useCallback((k: string) => {
     const d0 = new Date(k + "T00:00");
-    for (let i = 0; i < n; i++) if (isFull(listing.slug, iso(addDays(d0, i)))) return false;
+    for (let i = 0; i < n; i++) if (isFull(listing, iso(addDays(d0, i)))) return false;
     return true;
-  }, [listing.slug, n]);
+  }, [listing, n]);
   // The three soonest windows that fit, so nobody has to hunt the calendar.
   const soonest = useMemo(() => {
     if (!mounted) return [];
